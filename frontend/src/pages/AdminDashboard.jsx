@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:5000/api/admin";
+const API = "http://https://life-link-project-1.onrender.com/api/admin";
 
 function AdminDashboard() {
     const navigate = useNavigate();

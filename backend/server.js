@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -15,21 +16,20 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Health check
 app.get("/", (req, res) => {
     res.status(200).json({
         message: "LifeLink API is running"
     });
 });
 
-// API routes
+// API ROUTES
 app.use("/api/auth", authRoutes);
 app.use("/api/donor", donorRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/responses", responseRoutes);
 app.use("/api/admin", adminRoutes);
 
-// MongoDB connection
+// DATABASE CONNECTION
 mongoose.connect(process.env.MONGO_URI)
     .then(() => {
         console.log("MongoDB Connected Successfully!");

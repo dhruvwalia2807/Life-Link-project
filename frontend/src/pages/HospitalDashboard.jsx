@@ -1,20 +1,24 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:5000";
+const API = "https://life-link-project-1.onrender.com";
 
 function HospitalDashboard() {
   const navigate = useNavigate();
+
   const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+
+  const [user] = useState(() =>
+    JSON.parse(localStorage.getItem("user") || "null")
+  );
 
   const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   const [form, setForm] = useState({
     bloodGroup: "",
@@ -23,11 +27,21 @@ function HospitalDashboard() {
     urgency: "Medium"
   });
 
-  // FETCH HOSPITAL REQUESTS
-  const fetchRequests = async () => {
-    try {
-      setError("");
+  // CHECK LOGIN
+  useEffect(() => {
+    if (!token || !user || user.role !== "hospital") {
+      navigate("/login");
+    }
+  }, [token, user, navigate]);
 
+  // FETCH HOSPITAL REQUESTS
+  const fetchRequests = useCallback(async () => {
+    if (!token || user?.role !== "hospital") return;
+
+    setLoading(true);
+    setError("");
+
+    try {
       const response = await axios.get(
         `${API}/api/requests/my-requests`,
         {
@@ -37,61 +51,83 @@ function HospitalDashboard() {
         }
       );
 
-      setRequests(response.data.requests || []);
-
+      setRequests(
+        Array.isArray(response.data.requests)
+          ? response.data.requests
+          : []
+      );
     } catch (err) {
+      console.error("FETCH REQUEST ERROR:", err);
+      console.error("SERVER RESPONSE:", err.response?.data);
+
       setError(
         err.response?.data?.message ||
-        "Unable to load hospital requests."
+        err.message ||
+        "Unable to load requests."
       );
-
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, user]);
 
-  // CHECK LOGIN AND FETCH REQUESTS
   useEffect(() => {
-    if (!token || !user || user.role !== "hospital") {
-      navigate("/login");
-      return;
+    if (token && user?.role === "hospital") {
+      fetchRequests();
     }
+  }, [token, user, fetchRequests]);
 
-    fetchRequests();
-  }, []);
-
-  // HANDLE FORM INPUT
+  // HANDLE INPUT
   const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value
+    }));
   };
 
   // CREATE BLOOD REQUEST
-  const handleCreateRequest = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     setSaving(true);
-    setMessage("");
     setError("");
+    setMessage("");
+
+    if (!form.bloodGroup || !form.city.trim()) {
+      setError("Please fill all required fields.");
+      setSaving(false);
+      return;
+    }
+
+    const units = Number(form.units);
+
+    if (!Number.isInteger(units) || units < 1) {
+      setError("Enter a valid number of units.");
+      setSaving(false);
+      return;
+    }
 
     try {
       const response = await axios.post(
-        `${API}/api/requests/`,
+        `${API}/api/requests`,
         {
-          ...form,
-          units: Number(form.units)
+          bloodGroup: form.bloodGroup,
+          units,
+          city: form.city.trim(),
+          urgency: form.urgency
         },
         {
           headers: {
-            Authorization: `Bearer ${token}`
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
           }
         }
       );
 
       setMessage(
-        response.data.message || "Blood request created successfully!"
+        response.data.message ||
+        "Blood request created successfully!"
       );
 
       setForm({
@@ -104,10 +140,17 @@ function HospitalDashboard() {
       await fetchRequests();
 
     } catch (err) {
-      setError(
+      console.error("CREATE REQUEST ERROR:", err);
+      console.error("SERVER RESPONSE:", err.response?.data);
+      console.error("STATUS CODE:", err.response?.status);
+
+      const errorMessage =
         err.response?.data?.message ||
-        "Failed to create blood request."
-      );
+        err.message ||
+        "Unknown error occurred.";
+
+      setError(errorMessage);
+      alert(errorMessage);
 
     } finally {
       setSaving(false);
@@ -118,7 +161,6 @@ function HospitalDashboard() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-
     navigate("/login");
   };
 
@@ -131,53 +173,54 @@ function HospitalDashboard() {
           Life<span style={{ color: "#e63946" }}>Link</span>
         </h2>
 
-        <button
-          onClick={handleLogout}
-          style={styles.logout}
-        >
-          Logout
-        </button>
+        <div style={styles.navRight}>
+          <span style={styles.hospitalName}>
+            {user?.name || "Hospital"}
+          </span>
+
+          <button
+            onClick={handleLogout}
+            style={styles.logout}
+          >
+            Logout
+          </button>
+        </div>
       </nav>
 
       <main style={styles.container}>
 
-        <h1>Welcome, {user?.name || "Hospital"}!</h1>
+        <h1>Hospital Dashboard</h1>
 
         <p style={styles.subtitle}>
           Manage blood requirements and help save lives.
         </p>
 
-        {/* DASHBOARD CARDS */}
-        <div style={styles.cards}>
+        {/* HOSPITAL INFORMATION */}
+        <section style={styles.infoCard}>
+          <h2>Welcome, {user?.name || "Hospital"}!</h2>
 
-          <div style={styles.card}>
-            <p>Account Type</p>
-            <h2>Hospital</h2>
-          </div>
+          <p>
+            <strong>Account Type:</strong> Hospital
+          </p>
 
-          <div style={styles.card}>
-            <p>Total Requests</p>
-            <h2>{requests.length}</h2>
-          </div>
+          <p>
+            <strong>City:</strong> {user?.city || "Not added"}
+          </p>
 
-          <div style={styles.card}>
-            <p>Hospital Name</p>
-            <h2>{user?.name || "Hospital"}</h2>
-          </div>
+          <p>
+            <strong>Total Requests:</strong> {requests.length}
+          </p>
+        </section>
 
-        </div>
-
-        {/* CREATE BLOOD REQUEST */}
+        {/* CREATE REQUEST */}
         <section style={styles.section}>
-
           <h2>Create Blood Request</h2>
 
           <form
-            onSubmit={handleCreateRequest}
+            onSubmit={handleSubmit}
             style={styles.form}
           >
-
-            <label>Required Blood Group</label>
+            <label>Blood Group</label>
 
             <select
               name="bloodGroup"
@@ -191,20 +234,20 @@ function HospitalDashboard() {
               {[
                 "A+", "A-", "B+", "B-",
                 "AB+", "AB-", "O+", "O-"
-              ].map(group => (
+              ].map((group) => (
                 <option key={group} value={group}>
                   {group}
                 </option>
               ))}
-
             </select>
 
-            <label>Required Units</label>
+            <label>Number of Units</label>
 
             <input
               type="number"
               name="units"
               min="1"
+              step="1"
               value={form.units}
               onChange={handleChange}
               style={styles.input}
@@ -240,13 +283,15 @@ function HospitalDashboard() {
             <button
               type="submit"
               disabled={saving}
-              style={styles.createButton}
+              style={{
+                ...styles.submit,
+                opacity: saving ? 0.6 : 1
+              }}
             >
               {saving
-                ? "Creating..."
+                ? "Creating Request..."
                 : "Create Blood Request"}
             </button>
-
           </form>
 
           {message && (
@@ -256,211 +301,119 @@ function HospitalDashboard() {
           {error && (
             <p style={styles.error}>{error}</p>
           )}
-
         </section>
 
-        {/* MY BLOOD REQUESTS */}
+        {/* MY REQUESTS */}
         <section style={styles.section}>
 
-          <div style={styles.sectionHeader}>
+          <div style={styles.headingRow}>
             <h2>My Blood Requests</h2>
 
             <button
               onClick={fetchRequests}
-              style={styles.refreshButton}
+              disabled={loading}
+              style={styles.refresh}
             >
-              Refresh
+              {loading ? "Loading..." : "Refresh"}
             </button>
           </div>
 
-          {loading && <p>Loading requests...</p>}
+          {loading && <p>Loading your requests...</p>}
 
           {!loading && requests.length === 0 && (
             <p style={styles.empty}>
-              You have not created any blood requests yet.
+              No blood requests created yet.
             </p>
           )}
 
           <div style={styles.requestGrid}>
+            {requests.map((request) => (
+              <div
+                key={request._id}
+                style={styles.requestCard}
+              >
+                <h3 style={styles.bloodGroup}>
+                  {request.bloodGroup}
+                </h3>
 
-            {requests.map(request => {
+                <p>
+                  <strong>Units:</strong> {request.units}
+                </p>
 
-              const responses = request.responses || [];
+                <p>
+                  <strong>City:</strong> {request.city}
+                </p>
 
-              const accepted = responses.filter(
-                response => response.status === "Accepted"
-              );
+                <p>
+                  <strong>Urgency:</strong> {request.urgency}
+                </p>
 
-              const rejected = responses.filter(
-                response => response.status === "Rejected"
-              );
+                <p>
+                  <strong>Status:</strong>{" "}
+                  <span style={styles.status}>
+                    {request.status || "Pending"}
+                  </span>
+                </p>
 
-              return (
+                <p>
+                  <strong>Donor Responses:</strong>{" "}
+                  {request.responses?.length || 0}
+                </p>
 
-                <div
-                  key={request._id}
-                  style={styles.requestCard}
-                >
+                {request.responses?.length > 0 && (
+                  <div style={styles.responses}>
+                    <h4>Responses</h4>
 
-                  {/* REQUEST DETAILS */}
-                  <h2 style={{ color: "#e63946" }}>
-                    {request.bloodGroup}
-                  </h2>
-
-                  <p>
-                    <strong>Units:</strong> {request.units}
-                  </p>
-
-                  <p>
-                    <strong>City:</strong> {request.city}
-                  </p>
-
-                  <p>
-                    <strong>Urgency:</strong> {request.urgency}
-                  </p>
-
-                  <p>
-                    <strong>Status:</strong>{" "}
-                    <span style={styles.status}>
-                      {request.status || "Pending"}
-                    </span>
-                  </p>
-
-                  <p>
-                    <strong>Total Responses:</strong>{" "}
-                    {responses.length}
-                  </p>
-
-                  <div style={styles.responseSummary}>
-
-                    <span style={styles.acceptedCount}>
-                      Accepted: {accepted.length}
-                    </span>
-
-                    <span style={styles.rejectedCount}>
-                      Rejected: {rejected.length}
-                    </span>
-
-                  </div>
-
-                  {/* ACCEPTED DONORS */}
-                  <div style={styles.donorSection}>
-
-                    <h3 style={styles.acceptedHeading}>
-                      Accepted Donors
-                    </h3>
-
-                    {accepted.length === 0 ? (
-                      <p style={styles.noResponse}>
-                        No donors have accepted yet.
-                      </p>
-                    ) : (
-
-                      accepted.map((response, index) => {
-
-                        const donor = response.donor;
-
-                        return (
-                          <div
-                            key={response._id || index}
-                            style={styles.donorCard}
-                          >
-
-                            <h4>
-                              {donor?.name || "Donor"}
-                            </h4>
-
-                            <p>
-                              <strong>Blood Group:</strong>{" "}
-                              {donor?.bloodGroup || "Not provided"}
-                            </p>
-
-                            <p>
-                              <strong>City:</strong>{" "}
-                              {donor?.city || "Not provided"}
-                            </p>
-
-                            <p>
-                              <strong>Phone:</strong>{" "}
-                              {donor?.phone || "Not provided"}
-                            </p>
-
-                            {donor?.phone && (
-                              <a
-                                href={`tel:${donor.phone}`}
-                                style={styles.callButton}
-                              >
-                                Call Donor
-                              </a>
-                            )}
-
-                          </div>
-                        );
-                      })
-                    )}
-
-                  </div>
-
-                  {/* REJECTED DONORS */}
-                  <div style={styles.donorSection}>
-
-                    <h3 style={styles.rejectedHeading}>
-                      Rejected Responses
-                    </h3>
-
-                    {rejected.length === 0 ? (
-                      <p style={styles.noResponse}>
-                        No rejected responses.
-                      </p>
-                    ) : (
-
-                      rejected.map((response, index) => (
-
-                        <div
-                          key={response._id || index}
-                          style={styles.rejectedCard}
-                        >
-                          <p>
-                            <strong>Donor:</strong>{" "}
+                    {request.responses.map((response, index) => (
+                      <div key={response._id || index}>
+                        <p>
+                          <strong>
                             {response.donor?.name || "Donor"}
-                          </p>
+                          </strong>
+                        </p>
 
-                          <p>
-                            <strong>Blood Group:</strong>{" "}
-                            {response.donor?.bloodGroup || "Not provided"}
-                          </p>
+                        <p>
+                          Blood Group:{" "}
+                          {response.donor?.bloodGroup || "N/A"}
+                        </p>
 
-                          <p>
-                            <strong>City:</strong>{" "}
-                            {response.donor?.city || "Not provided"}
-                          </p>
+                        <p>
+                          City: {response.donor?.city || "N/A"}
+                        </p>
 
-                          <span style={styles.rejectedBadge}>
-                            Rejected
-                          </span>
-                        </div>
+                        <p>
+                          Phone: {response.donor?.phone || "N/A"}
+                        </p>
 
-                      ))
-                    )}
+                        <p>
+                          Response: {response.status}
+                        </p>
 
+                        {index !== request.responses.length - 1 && (
+                          <hr />
+                        )}
+                      </div>
+                    ))}
                   </div>
+                )}
 
-                </div>
-              );
-            })}
-
+                <p style={styles.date}>
+                  Created:{" "}
+                  {request.createdAt
+                    ? new Date(request.createdAt).toLocaleDateString()
+                    : "N/A"}
+                </p>
+              </div>
+            ))}
           </div>
 
         </section>
-
       </main>
     </div>
   );
 }
 
-// STYLES
 const styles = {
-
   page: {
     minHeight: "100vh",
     background: "#f5f6fa",
@@ -479,6 +432,17 @@ const styles = {
   logo: {
     fontSize: "26px",
     color: "#222"
+  },
+
+  navRight: {
+    display: "flex",
+    alignItems: "center",
+    gap: "18px"
+  },
+
+  hospitalName: {
+    color: "#555",
+    fontWeight: "bold"
   },
 
   logout: {
@@ -501,29 +465,16 @@ const styles = {
     marginTop: "10px"
   },
 
-  cards: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-    gap: "20px",
-    marginTop: "30px"
-  },
-
-  card: {
+  infoCard: {
     background: "#fff",
     padding: "25px",
     borderRadius: "12px",
+    marginTop: "30px",
     boxShadow: "0 3px 12px rgba(0,0,0,0.05)"
   },
 
   section: {
     marginTop: "40px"
-  },
-
-  sectionHeader: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "15px"
   },
 
   form: {
@@ -540,26 +491,20 @@ const styles = {
     padding: "12px",
     border: "1px solid #ddd",
     borderRadius: "6px",
-    fontSize: "15px"
+    fontSize: "15px",
+    width: "100%",
+    boxSizing: "border-box"
   },
 
-  createButton: {
+  submit: {
     background: "#e63946",
     color: "#fff",
     border: "none",
     padding: "14px",
     borderRadius: "6px",
     cursor: "pointer",
-    marginTop: "8px"
-  },
-
-  refreshButton: {
-    background: "#222",
-    color: "#fff",
-    border: "none",
-    padding: "10px 18px",
-    borderRadius: "6px",
-    cursor: "pointer"
+    marginTop: "10px",
+    fontWeight: "bold"
   },
 
   success: {
@@ -572,14 +517,30 @@ const styles = {
     marginTop: "12px"
   },
 
+  headingRow: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "15px"
+  },
+
+  refresh: {
+    background: "#333",
+    color: "#fff",
+    border: "none",
+    padding: "10px 18px",
+    borderRadius: "6px",
+    cursor: "pointer"
+  },
+
   empty: {
-    marginTop: "18px",
-    color: "#777"
+    color: "#777",
+    marginTop: "20px"
   },
 
   requestGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
     gap: "20px",
     marginTop: "20px"
   },
@@ -589,87 +550,31 @@ const styles = {
     padding: "22px",
     borderRadius: "10px",
     boxShadow: "0 3px 12px rgba(0,0,0,0.05)",
-    lineHeight: "2"
+    lineHeight: "1.8"
+  },
+
+  bloodGroup: {
+    color: "#e63946",
+    fontSize: "25px"
   },
 
   status: {
-    fontWeight: "bold",
-    color: "#198754"
-  },
-
-  responseSummary: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "12px",
-    marginTop: "12px"
-  },
-
-  acceptedCount: {
     color: "#198754",
     fontWeight: "bold"
   },
 
-  rejectedCount: {
-    color: "#e63946",
-    fontWeight: "bold"
-  },
-
-  donorSection: {
-    marginTop: "22px",
-    borderTop: "1px solid #eee",
-    paddingTop: "15px"
-  },
-
-  acceptedHeading: {
-    color: "#198754",
-    marginBottom: "12px"
-  },
-
-  rejectedHeading: {
-    color: "#e63946",
-    marginBottom: "12px"
-  },
-
-  donorCard: {
-    background: "#f0faf4",
-    border: "1px solid #c8ead5",
-    padding: "15px",
+  responses: {
+    background: "#f8f8f8",
+    padding: "12px",
     borderRadius: "8px",
-    marginTop: "12px",
-    lineHeight: "1.8"
+    marginTop: "15px"
   },
 
-  rejectedCard: {
-    background: "#fff5f5",
-    border: "1px solid #f3d0d0",
-    padding: "15px",
-    borderRadius: "8px",
-    marginTop: "12px",
-    lineHeight: "1.8"
-  },
-
-  noResponse: {
-    color: "#777",
-    fontSize: "14px"
-  },
-
-  callButton: {
-    display: "inline-block",
-    background: "#198754",
-    color: "#fff",
-    textDecoration: "none",
-    padding: "7px 15px",
-    borderRadius: "5px",
-    marginTop: "8px"
-  },
-
-  rejectedBadge: {
-    display: "inline-block",
-    color: "#e63946",
-    fontWeight: "bold",
-    marginTop: "8px"
+  date: {
+    color: "#888",
+    fontSize: "13px",
+    marginTop: "15px"
   }
-
 };
 
 export default HospitalDashboard;

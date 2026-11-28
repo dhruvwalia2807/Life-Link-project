@@ -1,54 +1,63 @@
+
 const mongoose = require("mongoose");
 
-const bloodRequestSchema = new mongoose.Schema({
-    hospital: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true
-    },
+const bloodRequestSchema = new mongoose.Schema(
+    {
+        hospital: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+        },
 
-    bloodGroup: {
-        type: String,
-        required: true
-    },
+        bloodGroup: {
+            type: String,
+            required: true,
+            enum: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+        },
 
-    units: {
-        type: Number,
-        required: true,
-        min: 1
-    },
+        units: {
+            type: Number,
+            required: true,
+            min: 1
+        },
 
-    city: {
-        type: String,
-        required: true
-    },
+        city: {
+            type: String,
+            required: true,
+            trim: true
+        },
 
-    urgency: {
-        type: String,
-        enum: ["Low", "Medium", "High", "Critical"],
-        default: "Medium"
-    },
+        urgency: {
+            type: String,
+            enum: ["Low", "Medium", "High", "Critical"],
+            default: "Medium"
+        },
 
-    responses: [{
-    donor: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User"
+        status: {
+            type: String,
+            enum: ["Pending", "Fulfilled", "Cancelled"],
+            default: "Pending"
+        },
+
+        responses: [
+            {
+                donor: {
+                    type: mongoose.Schema.Types.ObjectId,
+                    ref: "User",
+                    required: true
+                },
+
+                status: {
+                    type: String,
+                    enum: ["Accepted", "Rejected"],
+                    required: true
+                }
+            }
+        ]
     },
-    status: {
-        type: String,
-        enum: ["Accepted", "Rejected"]
-    },
-    respondedAt: {
-        type: Date,
-        default: Date.now
+    {
+        timestamps: true
     }
-}],
-    status: {
-        type: String,
-        enum: ["Pending", "Accepted", "Rejected", "Completed"],
-        default: "Pending"
-    }
-
-}, { timestamps: true });
+);
 
 module.exports = mongoose.model("BloodRequest", bloodRequestSchema);
