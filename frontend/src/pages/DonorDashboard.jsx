@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:5000";
+const API = "https://life-link-project-1.onrender.com";
 
 function DonorDashboard() {
   const navigate = useNavigate();

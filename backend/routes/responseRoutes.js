@@ -1,16 +1,15 @@
-
 const express = require("express");
 const router = express.Router();
 
 const BloodRequest = require("../models/BloodRequest");
 const authMiddleware = require("../middleware/authMiddleware");
 
-// Donor accepts or rejects a blood request
+// DONOR ACCEPT OR REJECT REQUEST
 router.post("/:id/respond", authMiddleware, async (req, res) => {
     try {
         if (req.user.role !== "donor") {
             return res.status(403).json({
-                message: "Only donors can respond to requests"
+                message: "Only donors can respond to blood requests"
             });
         }
 
@@ -22,22 +21,23 @@ router.post("/:id/respond", authMiddleware, async (req, res) => {
             });
         }
 
-        const request = await BloodRequest.findById(req.params.id);
+        const bloodRequest = await BloodRequest.findById(req.params.id);
 
-        if (!request) {
+        if (!bloodRequest) {
             return res.status(404).json({
                 message: "Blood request not found"
             });
         }
 
-        if (request.status !== "Pending") {
+        if (bloodRequest.status !== "Pending") {
             return res.status(400).json({
-                message: "This request is no longer pending"
+                message: "This blood request is no longer pending"
             });
         }
 
-        const alreadyResponded = request.responses.some(
-            response => response.donor.toString() === req.user.id
+        const alreadyResponded = bloodRequest.responses.some(
+            (response) =>
+                response.donor.toString() === req.user.id
         );
 
         if (alreadyResponded) {
@@ -46,19 +46,24 @@ router.post("/:id/respond", authMiddleware, async (req, res) => {
             });
         }
 
-        request.responses.push({
+        bloodRequest.responses.push({
             donor: req.user.id,
             status
         });
 
-        await request.save();
+        await bloodRequest.save();
 
         res.status(200).json({
-            message: `Request ${status.toLowerCase()} successfully`,
-            request
+            message: `Blood request ${status.toLowerCase()} successfully`,
+            response: {
+                requestId: bloodRequest._id,
+                status
+            }
         });
 
     } catch (error) {
+        console.error("Response Error:", error);
+
         res.status(500).json({
             message: error.message
         });

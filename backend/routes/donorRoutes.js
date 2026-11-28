@@ -1,20 +1,45 @@
-
 const express = require("express");
+const router = express.Router();
+
 const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
 
-const router = express.Router();
+// GET DONOR PROFILE
+router.get("/profile", authMiddleware, async (req, res) => {
+    try {
+        if (req.user.role !== "donor") {
+            return res.status(403).json({
+                message: "Only donors can access this profile"
+            });
+        }
 
-// Update Donor Profile
+        const user = await User.findById(req.user.id).select("-password");
+
+        if (!user) {
+            return res.status(404).json({
+                message: "Donor not found"
+            });
+        }
+
+        res.status(200).json({ user });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+});
+
+// UPDATE DONOR PROFILE
 router.put("/profile", authMiddleware, async (req, res) => {
     try {
         if (req.user.role !== "donor") {
             return res.status(403).json({
-                message: "Only donors can update donor profiles"
+                message: "Only donors can update their profile"
             });
         }
 
-        const { bloodGroup, city, phone, address, available, lastDonationDate } = req.body;
+        const { bloodGroup, city, phone, address, available } = req.body;
 
         const updates = {};
 
@@ -22,9 +47,15 @@ router.put("/profile", authMiddleware, async (req, res) => {
         if (city !== undefined) updates.city = city;
         if (phone !== undefined) updates.phone = phone;
         if (address !== undefined) updates.address = address;
-        if (available !== undefined) updates.available = available;
-        if (lastDonationDate !== undefined) {
-            updates.lastDonationDate = lastDonationDate || null;
+
+        if (available !== undefined) {
+            if (typeof available !== "boolean") {
+                return res.status(400).json({
+                    message: "Availability must be true or false"
+                });
+            }
+
+            updates.available = available;
         }
 
         const user = await User.findByIdAndUpdate(
@@ -35,12 +66,12 @@ router.put("/profile", authMiddleware, async (req, res) => {
 
         if (!user) {
             return res.status(404).json({
-                message: "User not found"
+                message: "Donor not found"
             });
         }
 
         res.status(200).json({
-            message: "Donor profile updated successfully",
+            message: "Profile updated successfully",
             user
         });
 
@@ -50,37 +81,5 @@ router.put("/profile", authMiddleware, async (req, res) => {
         });
     }
 });
-// Search Donors
-router.get("/search", authMiddleware, async (req, res) => {
-    try {
-        const { bloodGroup, city } = req.query;
 
-        const filter = {
-            role: "donor",
-            available: true
-        };
-
-        if (bloodGroup) {
-            filter.bloodGroup = bloodGroup;
-        }
-
-        if (city) {
-            filter.city = { $regex: city, $options: "i" };
-        }
-
-        const donors = await User.find(filter)
-            .select("-password -email");
-
-        res.status(200).json({
-            message: "Donors fetched successfully",
-            count: donors.length,
-            donors
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
-    }
-});
 module.exports = router;
