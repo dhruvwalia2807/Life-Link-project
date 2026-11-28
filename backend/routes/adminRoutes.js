@@ -2,7 +2,7 @@
 const express = require("express");
 const router = express.Router();
 
-const User = require("../models/user");
+const User = require("../models/User");
 const BloodRequest = require("../models/BloodRequest");
 const authMiddleware = require("../middleware/authMiddleware");
 
@@ -136,3 +136,4 @@ router.patch("/requests/:id/status", authMiddleware, adminOnly, async (req, res)
 });
 
 module.exports = router;
+
