@@ -136,4 +136,3 @@ router.patch("/requests/:id/status", authMiddleware, adminOnly, async (req, res)
 });
 
 module.exports = router;
-
