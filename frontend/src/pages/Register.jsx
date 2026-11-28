@@ -27,7 +27,7 @@ function Register() {
 
     try {
       const response = await axios.post(
-        "http://localhost:5000/api/auth/register",
+        "https://life-link-project-1.onrender.com/api/auth/register",
         {
           name: name.trim(),
           email: email.trim().toLowerCase(),
@@ -40,7 +40,6 @@ function Register() {
 
       setSuccess(response.data.message || "Registration successful!");
 
-      // Clear form after successful registration
       setName("");
       setEmail("");
       setPassword("");
@@ -66,7 +65,6 @@ function Register() {
 
   return (
     <div className="auth-page">
-      <h1 style={{ color: "red" }}>REGISTRATION PAGE TEST</h1>
       <div className="auth-card">
 
         <Link to="/" className="auth-logo">
