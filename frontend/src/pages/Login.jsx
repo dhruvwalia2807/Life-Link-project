@@ -20,7 +20,7 @@ function Login() {
 
     try {
       const response = await axios.post(
-        "http://localhost:5000/api/auth/login",
+        "https://life-link-project-1.onrender.com/api/auth/login",
         { email, password }
       );
 
@@ -28,7 +28,6 @@ function Login() {
 
       if (user.role !== role) {
         setError("Please select the correct account type.");
-        setLoading(false);
         return;
       }
 
@@ -39,10 +38,9 @@ function Login() {
         navigate("/donor-dashboard");
       } else if (user.role === "hospital") {
         navigate("/hospital-dashboard");
-      } else {
+      } else if (user.role === "admin") {
         navigate("/admin-dashboard");
       }
-
     } catch (err) {
       setError(
         err.response?.data?.message || "Login failed. Please try again."
@@ -52,9 +50,8 @@ function Login() {
     }
   };
 
-return (
-  <div className="auth-page">
-    <h1 style={{ color: "red" }}>LOGIN PAGE TEST</h1>
+  return (
+    <div className="auth-page">
       <div className="auth-card">
         <Link to="/" className="auth-logo">
           Life<span>Link</span>
