@@ -66,6 +66,7 @@ function Register() {
 
   return (
     <div className="auth-page">
+      <h1 style={{ color: "red" }}>REGISTRATION PAGE TEST</h1>
       <div className="auth-card">
 
         <Link to="/" className="auth-logo">

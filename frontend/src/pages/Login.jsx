@@ -52,8 +52,9 @@ function Login() {
     }
   };
 
-  return (
-    <div className="auth-page">
+return (
+  <div className="auth-page">
+    <h1 style={{ color: "red" }}>LOGIN PAGE TEST</h1>
       <div className="auth-card">
         <Link to="/" className="auth-logo">
           Life<span>Link</span>
